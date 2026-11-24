@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import { ArrowLeft, Check, ChevronDown, ClipboardList, Ellipsis, Pin, Plus, RotateCcw, Trash2, X } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { ArrowLeft, Check, ChevronDown, ClipboardList, Ellipsis, FileDown, FileText, FileType, Folder as FolderIcon, Pin, Plus, RotateCcw, Trash2, X } from 'lucide-vue-next'
 import type { Folder, Note, Task } from './model'
 
+type ExportFormat = 'pdf' | 'markdown' | 'text'
 const props = defineProps<{ note: Note; folders: Folder[] }>()
 const emit = defineEmits<{
   change: [patch: Partial<Pick<Note, 'title' | 'body' | 'tasks' | 'folderId' | 'pinned'>>]
   back: []
   trash: []
   restore: []
-  export: []
+  export: [format: ExportFormat]
 }>()
 const titleInput = ref<HTMLInputElement>()
 const bodyInput = ref<HTMLTextAreaElement>()
 const taskList = ref<HTMLElement>()
 const noteMenu = ref<HTMLDetailsElement>()
 const folderMenu = ref<HTMLDetailsElement>()
+const exportMenu = ref<HTMLDetailsElement>()
 const editing = computed(() => props.note.deletedAt === null)
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' })
 const folderLabel = computed(() => props.folders.find(folder => folder.id === props.note.folderId)?.name ?? 'No folder')
@@ -32,15 +34,33 @@ function changeTask(id: string, patch: Partial<Task>) {
 
 function move(folderId: string | null) {
   emit('change', { folderId })
-  if (folderMenu.value) folderMenu.value.open = false
+  closeMenu(folderMenu.value)
 }
 
-function chooseAction(action: 'trash' | 'export') {
-  if (noteMenu.value) noteMenu.value.open = false
-  if (action === 'trash') emit('trash')
-  else emit('export')
+function dismissMenus(event: PointerEvent) {
+  for (const menu of [noteMenu.value, folderMenu.value, exportMenu.value]) {
+    if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false
+  }
 }
 
+function closeMenu(menu?: HTMLDetailsElement) {
+  if (!menu?.open) return
+  menu.open = false
+  menu.querySelector('summary')?.focus()
+}
+
+function exportNote(format: ExportFormat) {
+  closeMenu(exportMenu.value)
+  emit('export', format)
+}
+
+function trashNote() {
+  closeMenu(noteMenu.value)
+  emit('trash')
+}
+
+onMounted(() => document.addEventListener('pointerdown', dismissMenus))
+onUnmounted(() => document.removeEventListener('pointerdown', dismissMenus))
 defineExpose({ focusTitle: () => titleInput.value?.focus() })
 </script>
 
@@ -51,13 +71,20 @@ defineExpose({ focusTitle: () => titleInput.value?.focus() })
       <div class="toolbar-spacer"></div>
       <button v-if="editing" class="icon-button framed" :class="{ 'is-pinned': note.pinned }"
         :aria-label="note.pinned ? 'Unpin note' : 'Pin note'" :title="note.pinned ? 'Unpin note' : 'Pin note'"
-        @click="emit('change', { pinned: !note.pinned })"><Pin /></button>
+        :aria-pressed="note.pinned" @click="emit('change', { pinned: !note.pinned })"><Pin /></button>
       <button v-else class="secondary-button" @click="emit('restore')"><RotateCcw /> Restore note</button>
-      <details ref="noteMenu" class="dropdown">
+      <details ref="exportMenu" class="dropdown" @keydown.esc.stop.prevent="closeMenu(exportMenu)">
+        <summary class="editor-export-action" aria-label="Export note" title="Export note"><FileDown /> <span>Export</span></summary>
+        <div class="dropdown-panel">
+          <button @click="exportNote('pdf')"><FileType /> Export PDF</button>
+          <button @click="exportNote('markdown')"><FileText /> Export Markdown</button>
+          <button @click="exportNote('text')"><FileText /> Export plain text</button>
+        </div>
+      </details>
+      <details v-if="editing" ref="noteMenu" class="dropdown" @keydown.esc.stop.prevent="closeMenu(noteMenu)">
         <summary class="icon-button framed" aria-label="Note actions" title="Note actions"><Ellipsis /></summary>
         <div class="dropdown-panel">
-          <button @click="chooseAction('export')">Export Markdown</button>
-          <button v-if="editing" class="danger-text" @click="chooseAction('trash')"><Trash2 /> Move to trash</button>
+          <button class="danger-text" @click="trashNote"><Trash2 /> Move to trash</button>
         </div>
       </details>
     </div>
@@ -68,8 +95,8 @@ defineExpose({ focusTitle: () => titleInput.value?.focus() })
         @input="emit('change', { title: ($event.target as HTMLInputElement).value })" />
       <div class="metadata">
         <time :datetime="new Date(note.updatedAt).toISOString()">{{ date.format(note.updatedAt) }}</time>
-        <details v-if="editing" ref="folderMenu" class="dropdown folder-picker">
-          <summary :aria-label="'Move note to folder, currently ' + folderLabel">{{ folderLabel }}<ChevronDown /></summary>
+        <details v-if="editing" ref="folderMenu" class="dropdown folder-picker" @keydown.esc.stop.prevent="closeMenu(folderMenu)">
+          <summary :aria-label="'Move note to folder, currently ' + folderLabel"><FolderIcon />{{ folderLabel }}<ChevronDown /></summary>
           <div class="dropdown-panel">
             <button @click="move(null)">No folder <Check v-if="note.folderId === null" /></button>
             <button v-for="folder in folders" :key="folder.id" @click="move(folder.id)">

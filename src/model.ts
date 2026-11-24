@@ -10,6 +10,7 @@ export interface Note {
   createdAt: number
   updatedAt: number
   deletedAt: number | null
+  conflictOf?: string
 }
 export interface Library { folders: Folder[]; notes: Note[] }
 
@@ -74,6 +75,7 @@ function isNote(value: unknown): value is Note {
   return record(value) && id(value.id) && typeof value.title === 'string' && typeof value.body === 'string'
     && typeof value.pinned === 'boolean' && (value.folderId === null || id(value.folderId))
     && date(value.createdAt) && date(value.updatedAt) && (value.deletedAt === null || date(value.deletedAt))
+    && (value.conflictOf === undefined || id(value.conflictOf))
     && Array.isArray(value.tasks) && value.tasks.every(isTask) && unique(value.tasks)
 }
 

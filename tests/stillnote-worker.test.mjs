@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import worker, { PasswordHasher } from '../worker/index.ts'
+
+const migration = new URL('../migrations/0001_accounts.sql', import.meta.url)
+
+function setup() {
+  const sqlite = new DatabaseSync(':memory:')
+  sqlite.exec(readFileSync(migration, 'utf8'))
+  const hasher = new PasswordHasher()
+
+  const env = {
+    DB: {
+      prepare(sql) {
+        const statement = sqlite.prepare(sql)
+        const makeBound = (values = []) => ({
+          bind: (...next) => makeBound(next),
+          first: async () => statement.get(...values) ?? null,
+          run: async () => ({ meta: { changes: Number(statement.run(...values).changes) } }),
+        })
+        return makeBound()
+      },
+    },
+    ASSETS: { fetch: () => new Response('Stillnote') },
+    PASSWORD_HASHER: { getByName: () => ({ fetch: (url, options) => hasher.fetch(new Request(url, options)) }) },
+  }
+
+  function request(path, { body, headers, method = body ? 'POST' : 'GET', cookie, user } = {}) {
+    const requestHeaders = new Headers(headers)
+    if (body) requestHeaders.set('Content-Type', 'application/json')
+    if (cookie) requestHeaders.set('Cookie', cookie)
+    if (user) requestHeaders.set('X-Stillnote-Account', user.id)
+    return worker.fetch(new Request('https://stillnote.baniamin.com' + path, {
+      method, headers: requestHeaders, body: body ? JSON.stringify(body) : undefined,
+    }), env)
+  }
+
+  async function register(username, password = 'a safe pass phrase') {
+    const response = await request('/api/register', { body: { username, password } })
+    assert.equal(response.status, 201)
+    assert.match(response.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/)
+    const { user } = await response.json()
+    return { user, cookie: response.headers.get('set-cookie').split(';')[0] }
+  }
+
+  return { request, register, sqlite }
+}
+
+test('authentication is case-insensitive and uses revocable, uncached sessions', async () => {
+  const { request, register, sqlite } = setup()
+  const account = await register('River')
+  const accountResponse = await request('/api/account', account)
+  assert.equal(accountResponse.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await accountResponse.json(), { user: account.user })
+  assert.equal((await request('/api/register', { body: { username: 'rIvEr', password: 'another good password' } })).status, 409)
+  assert.equal((await request('/api/login', { body: { username: 'river', password: 'not correct' } })).status, 401)
+  const second = await request('/api/login', { body: { username: 'RIVER', password: 'a safe pass phrase' } })
+  assert.equal(second.status, 200)
+  assert.deepEqual(await second.json(), { user: account.user })
+  const rawToken = account.cookie.split('=')[1]
+  assert.equal(sqlite.prepare('SELECT token_hash FROM sessions WHERE token_hash = ?').get(rawToken), undefined)
+  assert.equal((await request('/api/logout', { ...account, method: 'POST' })).status, 204)
+  assert.equal((await request('/api/account', account)).status, 401)
+})
+
+test('sync protects account boundaries and rejects stale writes without losing server notes', async () => {
+  const { request, register } = setup()
+  const first = await register('river')
+  const second = await register('forest')
+  const library = { notes: [], folders: [{ id: 'folder', name: 'Only river' }] }
+  const empty = { notes: [], folders: [] }
+
+  assert.equal((await request('/api/library', { cookie: first.cookie })).status, 401)
+  assert.equal((await request('/api/library', { cookie: first.cookie, user: second.user })).status, 401)
+  assert.deepEqual(await (await request('/api/library', first)).json(), { revision: 0, library: empty })
+
+  const update = await request('/api/library', { ...first, method: 'PUT', body: { revision: 0, library } })
+  assert.equal(update.status, 200)
+  assert.deepEqual(await update.json(), { revision: 1, library })
+  const stale = await request('/api/library', { ...first, method: 'PUT', body: { revision: 0, library: empty } })
+  assert.equal(stale.status, 409)
+  assert.deepEqual(await stale.json(), { revision: 1, library })
+  assert.deepEqual(await (await request('/api/library', second)).json(), { revision: 0, library: empty })
+})
+
+test('unsafe origins and invalid libraries cannot alter account data', async () => {
+  const { request, register } = setup()
+  const account = await register('river')
+  const source = { ...account, method: 'PUT', body: { revision: 0, library: { folders: [], notes: [] } } }
+  assert.equal((await request('/api/library', { ...source, headers: { Origin: 'https://other.baniamin.com' } })).status, 403)
+  assert.equal((await request('/api/library', { ...source, body: { revision: 0, library: { folders: [], notes: [null] } } })).status, 400)
+  assert.equal((await request('/api/library', { ...source, body: { revision: 0, library: { folders: [], notes: [] } }, headers: { 'Content-Length': '2000000' } })).status, 413)
+  assert.equal((await request('/api/library', { ...source, headers: { Origin: 'https://stillnote.baniamin.com' } })).status, 200)
+  assert.equal((await request('/')).status, 200)
+})
+
+test('the username throttle expires and protects passwords before hashing', async () => {
+  const { request, register, sqlite } = setup()
+  await register('river')
+  sqlite.prepare("UPDATE auth_limits SET attempts = 12 WHERE key = 'name:river'").run()
+  const credentials = { body: { username: 'River', password: 'a safe pass phrase' } }
+  const blocked = await request('/api/login', credentials)
+  assert.equal(blocked.status, 429)
+  assert.equal(blocked.headers.get('retry-after'), '900')
+  sqlite.prepare("UPDATE auth_limits SET resets_at = 0 WHERE key = 'name:river'").run()
+  assert.equal((await request('/api/login', credentials)).status, 200)
+})
