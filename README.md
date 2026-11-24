@@ -12,6 +12,8 @@ To test the service worker, run `npm run build` and `npm run preview`. Visit the
 
 Run `npx wrangler login` if needed, then `npm run deploy`. Wrangler publishes the contents of `dist/` under the `stillnote` Worker name. The configuration is assets-only. For a custom domain, attach it in Cloudflare after deployment.
 
+Cloudflare Workers Builds is connected to `MasterBen00/stillnote`. Pushes to `main` build from the repository root with `npm run build` and deploy with `npx wrangler deploy`. Other branches use Cloudflare Preview builds.
+
 ## Use
 
 **New note** opens a blank editor and focuses the title. Search covers titles, note text, and checklist items across folders. Press **Ctrl/Command + K** to focus search or **Ctrl/Command + Shift + N** to create a note. Move a note from its folder menu, or export that note as Markdown from its actions menu. Trashed notes can be restored from Trash.
