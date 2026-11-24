@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { Archive, ArrowDownToLine, ArrowUpFromLine, BookOpen, ChevronLeft, FileDown, FolderClosed, LogIn, LogOut, Menu, NotebookText, Pin, Plus, Search, Trash2, X } from 'lucide-vue-next'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
 import NoteEditor from './NoteEditor.vue'
+import ThemeToggle from './ThemeToggle.vue'
 import PrintNotes from './PrintNotes.vue'
 import type { User } from './api'
 import { downloadFile, exportNotes, type NoteFormat } from './export'
@@ -249,7 +250,7 @@ onBeforeUnmount(() => {
   <main class="shell" :class="{ 'show-editor': mobileEditor, 'show-sidebar': showSidebar }">
     <button v-if="showSidebar" class="mobile-scrim" aria-label="Close navigation" @click="showSidebar = false"></button>
     <aside class="sidebar" aria-label="Navigation">
-      <div class="brand"><img src="/icon.svg" alt="" /> <span>Stillnote</span><button class="icon-button mobile-only" aria-label="Close navigation" @click="showSidebar = false"><ChevronLeft /></button></div>
+      <div class="brand"><img src="/icon.svg" alt="" /> <span>Stillnote<span class="brand-accent" aria-hidden="true">.</span></span><button class="icon-button mobile-only" aria-label="Close navigation" @click="showSidebar = false"><ChevronLeft /></button></div>
       <button class="primary-button new-note" :disabled="!ready" @click="createNote"><Plus /> New note</button>
       <nav class="navigation" aria-label="Notes and folders">
         <button :class="{ active: filter === 'all' }" @click="chooseFilter('all')"><NotebookText /> All notes</button>
@@ -264,6 +265,7 @@ onBeforeUnmount(() => {
         <button :disabled="!ready" @click="openDialog('backup')"><Archive /> Backup &amp; restore</button>
         <button :disabled="!ready" @click="openDialog('export')"><FileDown /> Export all notes</button>
         <button v-if="account" :disabled="!ready" @click="previewLocalImport"><ArrowUpFromLine /> Import local notes</button>
+        <ThemeToggle />
         <div v-if="account" class="account-strip">
           <div class="account-avatar" aria-hidden="true">{{ account.username.slice(0, 1).toUpperCase() }}</div>
           <div>

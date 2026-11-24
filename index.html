@@ -1,10 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#e8edf4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#252d3a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#07080d" />
+    <script>
+      try {
+        if (localStorage.getItem('stillnote-theme') === 'light') {
+          document.documentElement.dataset.theme = 'light'
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f4f5fa')
+        }
+      } catch {}
+    </script>
     <meta name="description" content="A quiet place for your notes and checklists. Search instantly and write offline." />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/icon-192.png" />

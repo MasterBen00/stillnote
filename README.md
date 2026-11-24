@@ -6,6 +6,8 @@ An offline-first notes and checklists app built with Vue 3, Vite, and TypeScript
 
 Create notes, search across titles, text, and checklists, and organize them in folders or pin them. Press **Ctrl/Command + K** to search or **Ctrl/Command + Shift + N** to start a note.
 
+Use **Switch to light mode** or **Switch to dark mode** in the sidebar. Stillnote remembers the selected theme in that browser.
+
 Sign in on each device with the same username and password to sync your library. Each account has its own library. A signed-in device can keep editing its cached library offline and sync automatically when it reconnects. If two devices change the same note before syncing, Stillnote saves a conflict copy with the other text. The sync badge shows when changes have reached the server.
 
 Existing notes stay in the browser's local library. After signing in, choose **Import local notes** to copy them to your account. If the notes were entered at another hostname or in another browser profile, download a JSON backup there and restore it from the signed-in workspace. Sign-in is optional for a local-only library. With username and password only, there is no email-based password reset.

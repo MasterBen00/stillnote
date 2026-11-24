@@ -17,8 +17,8 @@ export default defineConfig({
         name: 'Stillnote',
         short_name: 'Stillnote',
         description: 'A quiet place for your notes and checklists.',
-        theme_color: '#e8edf4',
-        background_color: '#fff',
+        theme_color: '#07080d',
+        background_color: '#07080d',
         display: 'standalone',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
