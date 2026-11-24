@@ -1,13 +1,13 @@
 import type { Folder, Library, Note } from './model.ts'
 
-function sameFolder(left?: Folder, right?: Folder): boolean {
+export function sameFolder(left?: Folder, right?: Folder): boolean {
   return left === right || Boolean(left && right && left.id === right.id && left.name === right.name)
 }
 
-function sameNote(left?: Note, right?: Note): boolean {
+export function sameNote(left?: Note, right?: Note): boolean {
   return left === right || Boolean(left && right && left.id === right.id && left.title === right.title
     && left.body === right.body && left.folderId === right.folderId && left.pinned === right.pinned
-    && left.deletedAt === right.deletedAt && left.tasks.length === right.tasks.length
+    && left.deletedAt === right.deletedAt && left.conflictOf === right.conflictOf && left.tasks.length === right.tasks.length
     && left.tasks.every((task, index) => {
       const other = right.tasks[index]
       return other && task.id === other.id && task.text === other.text && task.checked === other.checked

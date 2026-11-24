@@ -36,7 +36,7 @@ async function changeRecord<T>(key: string, initial: () => T, change?: (value: T
         const existing = request.result as T | undefined
         result = existing ?? initial()
         if (change) result = change(result)
-        if (!existing || change) records.put(result, key)
+        if (!existing || result !== existing) records.put(result, key)
       } catch (error) {
         transaction.abort()
         reject(error)

@@ -63,7 +63,7 @@ function unique(items: { id: string }[]): boolean {
   return new Set(items.map(item => item.id)).size === items.length
 }
 
-function isFolder(value: unknown): value is Folder {
+export function isFolder(value: unknown): value is Folder {
   return record(value) && id(value.id) && id(value.name)
 }
 
@@ -71,7 +71,7 @@ function isTask(value: unknown): value is Task {
   return record(value) && id(value.id) && typeof value.text === 'string' && typeof value.checked === 'boolean'
 }
 
-function isNote(value: unknown): value is Note {
+export function isNote(value: unknown): value is Note {
   return record(value) && id(value.id) && typeof value.title === 'string' && typeof value.body === 'string'
     && typeof value.pinned === 'boolean' && (value.folderId === null || id(value.folderId))
     && date(value.createdAt) && date(value.updatedAt) && (value.deletedAt === null || date(value.deletedAt))

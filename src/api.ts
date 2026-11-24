@@ -1,4 +1,5 @@
 import type { Library } from './model'
+import { applyChanges, type ChangePage, type SyncChange } from './sync-records'
 
 export interface User { id: string; username: string }
 export interface RemoteLibrary { revision: number; library: Library }
@@ -41,14 +42,28 @@ export async function endSession(account: string): Promise<void> {
   await ensure(response)
 }
 
-export async function pullLibrary(account: string): Promise<RemoteLibrary> {
-  const response = await request('library', 'GET', undefined, account)
-  await ensure(response)
-  return response.json() as Promise<RemoteLibrary>
+export async function pullLibrary(account: string, base: RemoteLibrary, cancelled: () => boolean): Promise<RemoteLibrary | null> {
+  const changes: SyncChange[] = []
+  let cursor: string | null = null
+  let revision = base.revision
+  do {
+    if (cancelled()) return null
+    const params = new URLSearchParams({ after: String(base.revision) })
+    if (cursor) params.set('cursor', cursor)
+    const response = await request('sync?' + params, 'GET', undefined, account)
+    if (response.status === 409) return null
+    await ensure(response)
+    const page = await response.json() as ChangePage
+    revision = page.revision
+    changes.push(...page.changes)
+    cursor = page.next
+  } while (cursor)
+  return { revision, library: applyChanges(base.library, changes) }
 }
 
-export async function pushLibrary(account: string, expected: RemoteLibrary): Promise<RemoteLibrary & { conflict: boolean }> {
-  const response = await request('library', 'PUT', expected, account)
-  if (response.status !== 409) await ensure(response)
-  return { ...await response.json() as RemoteLibrary, conflict: response.status === 409 }
+export async function pushChanges(account: string, revision: number, changes: SyncChange[]): Promise<number | null> {
+  const response = await request('sync', 'PUT', { revision, changes }, account)
+  if (response.status === 409) return null
+  await ensure(response)
+  return (await response.json() as { revision: number }).revision
 }

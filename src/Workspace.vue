@@ -62,7 +62,7 @@ const selected = computed(() => visible.value.find(note => note.id === selectedI
 const exportable = computed(() => searchNotes(library.value.notes, ''))
 const syncLabels = {
   idle: 'On this device', pending: 'Waiting to sync', syncing: 'Syncing…', synced: 'Synced', offline: 'Offline · changes saved here',
-  reauth: 'Sign in to resume sync', 'too-large': 'Over 1.8 MB sync limit · saved here', error: 'Sync paused · changes saved here',
+  reauth: 'Sign in to resume sync', 'too-large': 'Large note saved on this device', error: 'Sync paused · changes saved here',
 }
 
 watch(visible, notes => {

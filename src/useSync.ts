@@ -1,7 +1,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { ApiError, pullLibrary, pushLibrary, type RemoteLibrary } from './api'
+import { ApiError, pullLibrary, pushChanges } from './api'
 import { reconcileLibraries, sameLibrary } from './reconcile'
 import { changeReplica } from './storage'
+import { applyChanges, diffLibraries, splitChanges } from './sync-records'
 
 export function useSync(account: string | undefined, onChange: () => void) {
   const status = ref<'idle' | 'offline' | 'pending' | 'syncing' | 'synced' | 'reauth' | 'too-large' | 'error'>('idle')
@@ -17,29 +18,33 @@ export function useSync(account: string | undefined, onChange: () => void) {
     }
     status.value = 'syncing'
     try {
-      for (let attempt = 0; attempt < 4 && !stopped; attempt++) {
+      exchangeRound: for (let attempt = 0; attempt < 4 && !stopped; attempt++) {
         const initial = await changeReplica(accountId)
-        let remote: RemoteLibrary = await pullLibrary(accountId)
-        // Another browser tab has already committed a more recent revision to IndexedDB.
-        if (remote.revision < initial.revision) continue
-        const next = reconcileLibraries(initial.base, initial.library, remote.library)
-        if (!sameLibrary(next, remote.library)) {
+        const remote = await pullLibrary(accountId, { revision: initial.revision, library: initial.base }, () => stopped)
+        if (!remote || remote.revision < initial.revision) continue
+        const merged = reconcileLibraries(initial.base, initial.library, remote.library)
+        const { batches, oversized } = splitChanges(diffLibraries(remote.library, merged))
+        let revision = remote.revision
+        for (const batch of batches) {
           if (stopped) return
-          const result = await pushLibrary(accountId, { revision: remote.revision, library: next })
-          if (result.conflict) continue
-          remote = result
+          const next = await pushChanges(accountId, revision, batch)
+          if (next === null) continue exchangeRound
+          revision = next
         }
+        const confirmed = applyChanges(remote.library, batches.flat())
 
         const current = await changeReplica(accountId, updated => {
-          if (updated.revision > remote.revision) return updated
-          if (updated.revision === remote.revision && !sameLibrary(updated.base, initial.base)) return updated
-          const library = reconcileLibraries(initial.library, updated.library, remote.library)
-          return { library, base: remote.library, revision: remote.revision }
+          if (updated.revision > revision) return updated
+          if (updated.revision === revision && !sameLibrary(updated.base, initial.base)) return updated
+          const library = reconcileLibraries(initial.library, updated.library, merged)
+          if (updated.revision === revision && sameLibrary(updated.library, library) && sameLibrary(updated.base, confirmed)) return updated
+          return { library, base: confirmed, revision }
         })
         if (stopped) return
         onChange()
-        if (sameLibrary(current.library, current.base)) {
-          status.value = 'synced'
+        const pendingChanges = diffLibraries(current.base, current.library)
+        if (!pendingChanges.length || (oversized.length && !splitChanges(pendingChanges).batches.length)) {
+          status.value = pendingChanges.length ? 'too-large' : 'synced'
           return
         }
       }

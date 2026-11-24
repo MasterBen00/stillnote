@@ -1,6 +1,6 @@
 import { authenticate, matchingAccount, signedIn, signOut } from './auth.ts'
 import { HttpError, protectOrigin, requireMethod, response } from './http.ts'
-import { libraryResponse } from './library.ts'
+import { libraryResponse, syncResponse } from './library.ts'
 import type { Env } from './types.ts'
 export { PasswordHasher } from './password.ts'
 
@@ -34,6 +34,12 @@ export default {
           requireMethod(request, 'GET', 'PUT')
           const account = matchingAccount(request, await signedIn(request, url, env))
           return await libraryResponse(request, env, account.id)
+        }
+
+        case '/api/sync': {
+          requireMethod(request, 'GET', 'PUT')
+          const account = matchingAccount(request, await signedIn(request, url, env))
+          return await syncResponse(request, url, env, account.id)
         }
 
         default:
