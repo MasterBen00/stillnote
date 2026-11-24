@@ -10,7 +10,7 @@ To test the service worker, run `npm run build` and `npm run preview`. Visit the
 
 ## Deploy to Cloudflare
 
-Run `npx wrangler login` if needed, then `npm run deploy`. Wrangler publishes the contents of `dist/` under the `stillnote` Worker name. The configuration is assets-only. For a custom domain, attach it in Cloudflare after deployment.
+Run `npx wrangler login` if needed, then `npm run deploy`. Wrangler publishes the contents of `dist/` under the `stillnote` Worker name and configures [stillnote.baniamin.com](https://stillnote.baniamin.com/) as its custom domain. The configuration is assets-only.
 
 Cloudflare Workers Builds is connected to `MasterBen00/stillnote`. Pushes to `main` build from the repository root with `npm run build` and deploy with `npx wrangler deploy`. Other branches use Cloudflare Preview builds.
 
