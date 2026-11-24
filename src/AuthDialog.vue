@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
-import { ArrowRight, LockKeyhole, X } from 'lucide-vue-next'
+import { ArrowRight, KeyRound, LockKeyhole, X } from 'lucide-vue-next'
 import { authenticate, ApiError, type User } from './api'
 
 const emit = defineEmits<{ signedIn: [user: User] }>()
@@ -53,6 +53,7 @@ defineExpose({ show })
       <div class="auth-mark"><LockKeyhole /></div>
       <h2 id="auth-heading">{{ mode === 'login' ? 'Sign in to Stillnote' : 'Create your account' }}</h2>
       <p>Sync your private notes across your devices.</p>
+      <p class="shared-account"><KeyRound aria-hidden="true" /><span><strong>One account for Stillnote and Stillpage.</strong> {{ mode === 'login' ? 'Already use Stillpage? Sign in here with the same username and password.' : 'Your new account also signs you in to Stillpage.' }} <a href="https://stillpage.baniamin.com" target="_blank" rel="noopener">Open Stillpage</a></span></p>
       <div class="auth-tabs" aria-label="Account action">
         <button :aria-pressed="mode === 'login'" :disabled="busy" @click="select('login')">Sign in</button>
         <button :aria-pressed="mode === 'register'" :disabled="busy" @click="select('register')">Create account</button>
