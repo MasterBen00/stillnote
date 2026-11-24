@@ -1,10 +1,23 @@
 import assert from 'node:assert/strict'
+import { pbkdf2Sync } from 'node:crypto'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import worker, { PasswordHasher } from '../worker/index.ts'
 
 const migration = new URL('../migrations/0001_accounts.sql', import.meta.url)
+
+test('the password hasher matches PBKDF2-SHA256 at the full work factor', async () => {
+  const password = 'portable hashing test password'
+  const salt = '00112233445566778899aabbccddeeff'
+  const request = new Request('https://password-hasher.internal/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password, salt }),
+  })
+  const result = await new PasswordHasher().fetch(request)
+  assert.equal(await result.text(), pbkdf2Sync(password, Buffer.from(salt, 'hex'), 600_000, 32, 'sha256').toString('hex'))
+})
 
 function setup() {
   const sqlite = new DatabaseSync(':memory:')

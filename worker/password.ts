@@ -1,3 +1,5 @@
+import { pbkdf2 } from '@noble/hashes/pbkdf2.js'
+import { sha256 as sha256Digest } from '@noble/hashes/sha2.js'
 import { jsonObject, requireMethod } from './http.ts'
 import type { Env } from './types.ts'
 
@@ -20,15 +22,9 @@ export async function sha256(value: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))))
 }
 
-async function deriveHash(password: string, salt: string): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
-  const bits = await crypto.subtle.deriveBits({
-    name: 'PBKDF2',
-    hash: 'SHA-256',
-    salt: fromHex(salt),
-    iterations,
-  }, key, 256)
-  return hex(new Uint8Array(bits))
+function deriveHash(password: string, salt: string): string {
+  // The deployed Workers Web Crypto runtime caps native PBKDF2 iterations.
+  return hex(pbkdf2(sha256Digest, encoder.encode(password), fromHex(salt), { c: iterations, dkLen: 32 }))
 }
 
 export function hashesEqual(left: string, right: string): boolean {
@@ -63,6 +59,6 @@ export class PasswordHasher {
     if (typeof password !== 'string' || typeof salt !== 'string' || !/^[0-9a-f]{32}$/.test(salt)) {
       return new Response(null, { status: 400 })
     }
-    return new Response(await deriveHash(password, salt), { headers: { 'Cache-Control': 'no-store' } })
+    return new Response(deriveHash(password, salt), { headers: { 'Cache-Control': 'no-store' } })
   }
 }
