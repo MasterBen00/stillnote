@@ -261,10 +261,10 @@ onBeforeUnmount(() => {
         </button>
       </nav>
       <div class="sidebar-bottom">
-        <button :class="{ active: filter === 'trash' }" @click="chooseFilter('trash')"><Trash2 /> Trash</button>
-        <button :disabled="!ready" @click="openDialog('backup')"><Archive /> Backup &amp; restore</button>
-        <button :disabled="!ready" @click="openDialog('export')"><FileDown /> Export all notes</button>
-        <button v-if="account" :disabled="!ready" @click="previewLocalImport"><ArrowUpFromLine /> Import local notes</button>
+        <button :class="{ active: filter === 'trash' }" @click="chooseFilter('trash')"><Trash2 /> <span>Trash</span></button>
+        <button :disabled="!ready" @click="openDialog('backup')"><Archive /> <span>Backup &amp; restore</span></button>
+        <button :disabled="!ready" @click="openDialog('export')"><FileDown /> <span>Export all notes</span></button>
+        <button v-if="account" :disabled="!ready" @click="previewLocalImport"><ArrowUpFromLine /> <span>Import local notes</span></button>
         <ThemeToggle />
         <div v-if="account" class="account-strip">
           <div class="account-avatar" aria-hidden="true">{{ account.username.slice(0, 1).toUpperCase() }}</div>
@@ -277,7 +277,7 @@ onBeforeUnmount(() => {
             <button class="icon-button" title="Sign out" aria-label="Sign out" :disabled="signingOut" @click="requestSignout"><LogOut /></button>
           </div>
         </div>
-        <button v-else class="workspace-actions" @click="emit('signin')"><LogIn /> Sign in to sync</button>
+        <button v-else class="workspace-actions" @click="emit('signin')"><LogIn /> <span>Sign in to sync</span></button>
         <p v-if="accountError" class="workspace-error" role="alert">{{ accountError }}</p>
       </div>
     </aside>

@@ -28,8 +28,8 @@ onUnmounted(() => window.removeEventListener('storage', sync))
 </script>
 
 <template>
-  <button type="button" class="theme-toggle" @click="toggle">
+  <button type="button" class="theme-toggle" :aria-label="`Switch to ${next} mode`" :title="`Switch to ${next} mode`" @click="toggle">
     <Sun v-if="theme === 'dark'" aria-hidden="true" /><Moon v-else aria-hidden="true" />
-    <span>Switch to {{ next }} mode</span>
+    <span>{{ next === 'light' ? 'Light' : 'Dark' }} mode</span>
   </button>
 </template>
