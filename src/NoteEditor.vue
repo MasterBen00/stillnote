@@ -10,6 +10,7 @@ const emit = defineEmits<{
   back: []
   trash: []
   restore: []
+  template: []
   export: [format: ExportFormat]
 }>()
 const titleInput = ref<HTMLInputElement>()
@@ -59,6 +60,11 @@ function trashNote() {
   emit('trash')
 }
 
+function useTemplate() {
+  closeMenu(noteMenu.value)
+  emit('template')
+}
+
 onMounted(() => document.addEventListener('pointerdown', dismissMenus))
 onUnmounted(() => document.removeEventListener('pointerdown', dismissMenus))
 defineExpose({ focusTitle: () => titleInput.value?.focus() })
@@ -84,6 +90,7 @@ defineExpose({ focusTitle: () => titleInput.value?.focus() })
       <details v-if="editing" ref="noteMenu" class="dropdown" @keydown.esc.stop.prevent="closeMenu(noteMenu)">
         <summary class="icon-button framed" aria-label="Note actions" title="Note actions"><Ellipsis /></summary>
         <div class="dropdown-panel">
+          <button v-if="note.tasks.length" @click="useTemplate"><ClipboardList /> Use as template</button>
           <button class="danger-text" @click="trashNote"><Trash2 /> Move to trash</button>
         </div>
       </details>

@@ -23,9 +23,21 @@ export function makeNote(folderId: string | null): Note {
   return { id: crypto.randomUUID(), title: '', body: '', tasks: [], folderId, pinned: false, createdAt: now, updatedAt: now, deletedAt: null }
 }
 
+export function makeChecklistFromTemplate(note: Note): Note {
+  return {
+    ...makeNote(note.folderId),
+    title: note.title,
+    body: note.body,
+    tasks: note.tasks.map(task => ({ id: crypto.randomUUID(), text: task.text, checked: false })),
+  }
+}
+
 function normalize(value: string): string {
   // Strip accents from Latin letters without stripping dependent vowels from other scripts.
-  return value.toLowerCase().normalize('NFD').replace(/(\p{Script=Latin})\p{Mark}+/gu, '$1').normalize('NFC').trim()
+  return value.toLowerCase().normalize('NFD')
+    .replace(/[\u200C\u200D]/g, '')
+    .replace(/(\p{Script=Latin})\p{Mark}+/gu, '$1')
+    .normalize('NFC').trim()
 }
 
 export function searchNotes(notes: Note[], query: string, includeTrash = false): Note[] {

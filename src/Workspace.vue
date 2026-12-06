@@ -7,7 +7,7 @@ import ThemeToggle from './ThemeToggle.vue'
 import PrintNotes from './PrintNotes.vue'
 import type { User } from './api'
 import { downloadFile, exportNotes, type NoteFormat } from './export'
-import { emptyLibrary, exportBackup, makeNote, mergeBackup, readBackup, searchNotes, type Library, type Note } from './model'
+import { emptyLibrary, exportBackup, makeChecklistFromTemplate, makeNote, mergeBackup, readBackup, searchNotes, type Library, type Note } from './model'
 import { reconcileLibraries } from './reconcile'
 import { readImportableNotes } from './storage'
 import { useLibrary } from './useLibrary'
@@ -86,8 +86,17 @@ function chooseFilter(id: string) {
 function createNote() {
   if (!ready.value) return
   const folderId = library.value.folders.some(folder => folder.id === filter.value) ? filter.value : null
-  const note = makeNote(folderId)
-  if (!folderId) filter.value = 'all'
+  openNewNote(makeNote(folderId))
+}
+
+function useTemplate(note: Note) {
+  if (!ready.value || note.deletedAt !== null || !note.tasks.length) return
+  openNewNote(makeChecklistFromTemplate(note))
+  notify('New checklist created from template')
+}
+
+function openNewNote(note: Note) {
+  filter.value = note.folderId ?? 'all'
   query.value = ''
   update(state => ({ ...state, notes: [...state.notes, note] }))
   selectedId.value = note.id
@@ -314,6 +323,7 @@ onBeforeUnmount(() => {
     <NoteEditor v-if="selected" :key="selected.id" ref="editor" :note="selected" :folders="library.folders"
       @back="mobileEditor = false" @change="patch => selected && patchNote(selected.id, patch)"
       @trash="trashNote(selected.id)" @restore="restoreNote(selected.id)"
+      @template="useTemplate(selected)"
       @export="format => selected && exportDocument(format ?? 'markdown', [selected], true)" />
     <section v-else class="editor empty-editor" aria-label="Note editor">
       <button v-if="mobileEditor" class="icon-button mobile-only" aria-label="Back to notes" @click="mobileEditor = false"><ChevronLeft /></button>
