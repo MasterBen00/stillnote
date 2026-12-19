@@ -22,6 +22,7 @@ const syncStatus = sync.status
 const { offlineReady, needRefresh, updateServiceWorker } = useRegisterSW()
 const filter = ref('all')
 const query = ref('')
+const order = ref<'recent' | 'oldest' | 'title'>('recent')
 const selectedId = ref<string | null>(null)
 const mobileEditor = ref(false)
 const showSidebar = ref(false)
@@ -38,6 +39,7 @@ const printSelection = shallowRef<Note[] | null>(null)
 const backupError = ref('')
 const toast = ref('')
 const date = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const titleOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 
 const visible = computed(() => {
@@ -48,7 +50,10 @@ const visible = computed(() => {
     if (folders.some(folder => folder.id === filter.value)) return note.folderId === filter.value
     return true
   })
-  return searchNotes(source, query.value, filter.value === 'trash')
+  const notes = searchNotes(source, query.value, filter.value === 'trash')
+  if (order.value === 'title') return notes.sort((a, b) => titleOrder.compare(title(a), title(b)))
+  if (order.value === 'oldest') return notes.sort((a, b) => a.updatedAt - b.updatedAt)
+  return notes
 })
 const pinned = computed(() => filter.value === 'trash' ? [] : visible.value.filter(note => note.pinned))
 const others = computed(() => filter.value === 'trash' ? visible.value : visible.value.filter(note => !note.pinned))
@@ -303,6 +308,14 @@ onBeforeUnmount(() => {
           <Search />
           <input ref="searchInput" v-model="query" type="text" aria-label="Search notes" placeholder="Search notes…" />
           <button v-if="query" class="icon-button" aria-label="Clear search" @click.prevent="query = ''; searchInput?.focus()"><X /></button>
+        </label>
+        <label class="note-order">
+          Sort by
+          <select v-model="order" :disabled="!ready">
+            <option value="recent">Recently updated</option>
+            <option value="oldest">Least recently updated</option>
+            <option value="title">Title A–Z</option>
+          </select>
         </label>
       </header>
       <div class="note-stack">

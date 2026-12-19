@@ -201,6 +201,8 @@ button, input, textarea { -webkit-tap-highlight-color: transparent; }
 .search-field input { flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; padding: 8px 0; color: var(--text); }
 .search-field input::placeholder { color: var(--muted); }
 .search-field .icon-button { width: 26px; height: 26px; min-height: 0; }
+.note-order { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; margin-top: 10px; color: var(--muted); font-size: .8rem; }
+.note-order select { max-width: 100%; min-height: 32px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--layer); color: var(--text); }
 .note-stack { min-height: 0; padding: 16px 16px 25px; overflow-y: auto; scrollbar-width: thin; }
 .note-group { display: grid; gap: 3px; }
 .note-group + .note-group { margin-top: 20px; }
