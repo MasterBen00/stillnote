@@ -11,6 +11,7 @@ const emit = defineEmits<{
   trash: []
   restore: []
   template: []
+  compare: []
   export: [format: ExportFormat]
 }>()
 const titleInput = ref<HTMLInputElement>()
@@ -111,6 +112,10 @@ defineExpose({ focusTitle: () => titleInput.value?.focus() })
             </button>
           </div>
         </details>
+      </div>
+      <div v-if="editing && note.conflictOf" class="conflict-banner">
+        <span>This copy was saved because the note changed on two devices.</span>
+        <button class="secondary-button" @click="emit('compare')">Compare with original</button>
       </div>
       <div class="body-field" :data-text="note.body">
         <textarea ref="bodyInput" aria-label="Note body" placeholder="Start writing…" :value="note.body"

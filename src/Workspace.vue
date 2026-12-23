@@ -2,10 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Archive, ArrowDownToLine, ArrowUpFromLine, BookOpen, ChevronLeft, FileDown, FolderClosed, LogIn, LogOut, Menu, NotebookText, Pin, Plus, Search, Trash2, X } from 'lucide-vue-next'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
+import ConflictDialog from './ConflictDialog.vue'
 import NoteEditor from './NoteEditor.vue'
 import ThemeToggle from './ThemeToggle.vue'
 import PrintNotes from './PrintNotes.vue'
 import type { User } from './api'
+import { applyMerge, mergeSaved, type MergedText } from './conflict'
 import { downloadFile, exportNotes, type NoteFormat } from './export'
 import { emptyLibrary, exportBackup, makeChecklistFromTemplate, makeNote, mergeBackup, readBackup, searchNotes, type Library, type Note } from './model'
 import { reconcileLibraries } from './reconcile'
@@ -29,6 +31,7 @@ const showSidebar = ref(false)
 const searchInput = ref<HTMLInputElement>()
 const editor = ref<InstanceType<typeof NoteEditor>>()
 const dialog = ref<HTMLDialogElement>()
+const conflictDialog = ref<InstanceType<typeof ConflictDialog>>()
 const fileInput = ref<HTMLInputElement>()
 const dialogMode = ref<'backup' | 'folder' | 'export' | 'local-import'>('backup')
 const folderName = ref('')
@@ -129,6 +132,18 @@ function restoreNote(id: string) {
   chooseFilter('all')
   selectedId.value = id
   notify('Note restored')
+}
+
+async function saveMerge(original: Note, copy: Note, merged: MergedText) {
+  const now = Date.now()
+  update(state => applyMerge(state, original, copy, merged, now))
+  await flush()
+  if (!mergeSaved(library.value, original, copy, merged)) return false
+  chooseFilter('all')
+  selectedId.value = original.id
+  mobileEditor.value = true
+  if (!failed.value) notify('Merged note saved. The conflict copy is in Trash.')
+  return true
 }
 
 function title(note: Note) { return note.title.trim() || 'Untitled note' }
@@ -336,7 +351,7 @@ onBeforeUnmount(() => {
     <NoteEditor v-if="selected" :key="selected.id" ref="editor" :note="selected" :folders="library.folders"
       @back="mobileEditor = false" @change="patch => selected && patchNote(selected.id, patch)"
       @trash="trashNote(selected.id)" @restore="restoreNote(selected.id)"
-      @template="useTemplate(selected)"
+      @template="useTemplate(selected)" @compare="conflictDialog?.show(selected.id)"
       @export="format => selected && exportDocument(format ?? 'markdown', [selected], true)" />
     <section v-else class="editor empty-editor" aria-label="Note editor">
       <button v-if="mobileEditor" class="icon-button mobile-only" aria-label="Back to notes" @click="mobileEditor = false"><ChevronLeft /></button>
@@ -353,6 +368,7 @@ onBeforeUnmount(() => {
     <div v-else-if="needRefresh && !pending.length" class="notice" role="status">Update available <button @click="updateServiceWorker(true)">Reload</button></div>
     <div v-else-if="offlineReady" class="notice" role="status">Ready to work offline <button aria-label="Dismiss offline notice" @click="offlineReady = false"><X /></button></div>
 
+    <ConflictDialog ref="conflictDialog" :notes="library.notes" :save="saveMerge" />
     <dialog ref="dialog" class="dialog" aria-labelledby="dialog-title" @click.self="dialog?.close()">
       <div class="dialog-inner">
         <button class="icon-button dialog-close" aria-label="Close" @click="dialog?.close()"><X /></button>
